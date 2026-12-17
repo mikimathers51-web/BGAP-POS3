@@ -1,0 +1,35 @@
+name: Build dari ZIP
+on: { workflow_dispatch: {} }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: apk, platform: android, out: build/app/outputs/flutter-apk/app-release.apk }
+          - { os: windows-latest, target: windows, platform: windows, out: build/windows/x64/runner/Release }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak ZIP
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          $z = Get-ChildItem -Path . -Filter *.zip | Select-Object -First 1
+          if (-not $z) { throw 'File .zip tidak ditemukan di root repo' }
+          Expand-Archive -Path $z.FullName -DestinationPath app
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.19.6 }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - run: flutter create . --platforms=${{ matrix.platform }} --org id.bgap --project-name bgap_pos
+      - run: rm -f test/widget_test.dart
+        shell: bash
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build ${{ matrix.target }} --release --obfuscate --split-debug-info=build/symbols
+      - uses: actions/upload-artifact@v4
+        with: { name: "BGAP-POS-${{ matrix.platform }}", path: "app/${{ matrix.out }}" }
