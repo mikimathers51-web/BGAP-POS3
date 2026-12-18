@@ -72,6 +72,15 @@ jobs:
           echo "=== android/app/build.gradle (SDK) ==="
           grep -n -E 'minSdk|compileSdk|targetSdk' android/app/build.gradle || true
 
+      - name: Izin kamera Android (scan barcode)
+        if: matrix.platform == 'android'
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.CAMERA' "$M"; then
+            sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <uses-feature android:name="android.hardware.camera" android:required="false"\/>/' "$M"
+          fi
+          head -8 "$M"
+
       - run: flutter pub get
 
       - name: Test
