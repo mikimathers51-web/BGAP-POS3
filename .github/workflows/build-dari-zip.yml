@@ -72,10 +72,21 @@ jobs:
           echo "=== android/app/build.gradle (SDK) ==="
           grep -n -E 'minSdk|compileSdk|targetSdk' android/app/build.gradle || true
 
-      - name: Izin kamera Android (scan barcode)
+      - name: Izin kamera, internet & Bluetooth Android (scan, cetak LAN, label Bluetooth)
         if: matrix.platform == 'android'
         run: |
           M=android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.INTERNET' "$M"; then
+            sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.INTERNET"\/>/' "$M"
+          fi
+          for P in BLUETOOTH_CONNECT BLUETOOTH_SCAN; do
+            if ! grep -q "android.permission.$P" "$M"; then
+              sed -i "0,/<manifest[^>]*>/s//&\n    <uses-permission android:name=\"android.permission.$P\"\/>/" "$M"
+            fi
+          done
+          if ! grep -q 'android.permission.BLUETOOTH"' "$M"; then
+            sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"\/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"\/>/' "$M"
+          fi
           if ! grep -q 'android.permission.CAMERA' "$M"; then
             sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <uses-feature android:name="android.hardware.camera" android:required="false"\/>/' "$M"
           fi
